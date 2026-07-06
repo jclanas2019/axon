@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Axon — Runtime de actores para sistemas AI-native en tiempo real</title>
+<meta name="description" content="Runtime de actores híbrido: Rust para el hot path, Python para la inteligencia, mensajes para los límites, supervisión para la resiliencia.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --void:#070A12;
+    --ink:#0C111E;
+    --panel:#121A2B;
+    --panel-2:#182136;
+    --line:rgba(126,146,186,.14);
+    --line-bright:rgba(126,146,186,.28);
+    --signal:#38E1C6;
+    --signal-soft:rgba(56,225,198,.16);
+    --signal-glow:rgba(56,225,198,.55);
+    --ember:#F0965A;
+    --ember-soft:rgba(240,150,90,.14);
+    --text:#EAEEF7;
+    --muted:#949FB6;
+    --faint:#606C88;
+    --display:'Space Grotesk',sans-serif;
+    --body:'IBM Plex Sans',sans-serif;
+    --mono:'JetBrains Mono',monospace;
+    --wrap:1120px;
+  }
+
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    background:var(--ink);
+    color:var(--text);
+    font-family:var(--body);
+    font-size:16px;
+    line-height:1.6;
+    -webkit-font-smoothing:antialiased;
+    overflow-x:hidden;
+  }
+  a{color:inherit;text-decoration:none}
+  ::selection{background:var(--signal-glow);color:var(--void)}
+
+  .wrap{max-width:var(--wrap);margin:0 auto;padding:0 28px}
+
+  .eyebrow{
+    font-family:var(--mono);
+    font-size:11.5px;
+    letter-spacing:.22em;
+    text-transform:uppercase;
+    color:var(--signal);
+    display:inline-flex;
+    align-items:center;
+    gap:9px;
+  }
+  .eyebrow::before{
+    content:"";width:22px;height:1px;background:var(--signal);opacity:.6;
+  }
+
+  /* ---------- NAV ---------- */
+  nav{
+    position:sticky;top:0;z-index:50;
+    backdrop-filter:blur(14px);
+    background:rgba(12,17,30,.72);
+    border-bottom:1px solid var(--line);
+  }
+  .nav-inner{
+    max-width:var(--wrap);margin:0 auto;padding:15px 28px;
+    display:flex;align-items:center;justify-content:space-between;gap:24px;
+  }
+  .brand{display:flex;align-items:center;gap:11px;font-family:var(--display);font-weight:700;font-size:19px;letter-spacing:-.01em}
+  .brand .mark{
+    width:26px;height:26px;position:relative;flex:none;
+  }
+  .brand .mark svg{display:block}
+  .nav-links{display:flex;gap:30px;font-size:14.5px;color:var(--muted)}
+  .nav-links a{transition:color .2s}
+  .nav-links a:hover{color:var(--text)}
+  .nav-cta{
+    font-family:var(--mono);font-size:13px;
+    border:1px solid var(--line-bright);
+    padding:8px 16px;border-radius:7px;
+    color:var(--text);
+    display:inline-flex;align-items:center;gap:8px;
+    transition:border-color .2s,background .2s;
+  }
+  .nav-cta:hover{border-color:var(--signal);background:var(--signal-soft)}
+  @media(max-width:780px){.nav-links{display:none}}
+
+  /* ---------- HERO ---------- */
+  header{position:relative;padding:96px 0 60px;overflow:hidden}
+  .hero-grid{
+    position:absolute;inset:0;
+    background-image:
+      linear-gradient(var(--line) 1px,transparent 1px),
+      linear-gradient(90deg,var(--line) 1px,transparent 1px);
+    background-size:64px 64px;
+    mask-image:radial-gradient(ellipse 80% 60% at 50% 0%,#000 20%,transparent 75%);
+    opacity:.5;
+  }
+  .hero-inner{position:relative;z-index:2}
+  h1{
+    font-family:var(--display);
+    font-weight:600;
+    font-size:clamp(2.5rem,6.4vw,4.6rem);
+    line-height:1.02;
+    letter-spacing:-.03em;
+    margin:26px 0 0;
+    max-width:16ch;
+  }
+  h1 .hot{color:var(--ember)}
+  h1 .smart{color:var(--signal)}
+  .lede{
+    color:var(--muted);
+    font-size:clamp(1.02rem,1.6vw,1.22rem);
+    max-width:56ch;
+    margin:24px 0 0;
+  }
+  .lede b{color:var(--text);font-weight:600}
+
+  .hero-cta{display:flex;flex-wrap:wrap;gap:14px;margin-top:36px;align-items:center}
+  .btn{
+    font-family:var(--mono);font-size:14px;font-weight:500;
+    padding:13px 22px;border-radius:9px;
+    display:inline-flex;align-items:center;gap:10px;
+    transition:transform .15s,box-shadow .25s,background .2s;
+  }
+  .btn-primary{
+    background:var(--signal);color:var(--void);font-weight:700;
+    box-shadow:0 0 0 0 var(--signal-glow);
+  }
+  .btn-primary:hover{transform:translateY(-2px);box-shadow:0 10px 34px -8px var(--signal-glow)}
+  .btn-ghost{border:1px solid var(--line-bright);color:var(--text)}
+  .btn-ghost:hover{border-color:var(--muted);background:var(--panel)}
+
+  .install{
+    font-family:var(--mono);font-size:13.5px;
+    color:var(--muted);
+    display:inline-flex;align-items:center;gap:12px;
+    padding:11px 16px;border:1px solid var(--line);border-radius:9px;
+    background:var(--void);
+  }
+  .install .prompt{color:var(--signal)}
+  .install b{color:var(--text);font-weight:500}
+
+  /* ---------- AXON CONDUIT (signature) ---------- */
+  .conduit{position:relative;margin:64px 0 0;z-index:2}
+  .conduit-label{
+    display:flex;justify-content:space-between;
+    font-family:var(--mono);font-size:11px;letter-spacing:.14em;
+    text-transform:uppercase;color:var(--faint);margin-bottom:14px;
+  }
+  .conduit svg{width:100%;height:120px;display:block}
+  .node-legend{
+    display:flex;flex-wrap:wrap;gap:26px;margin-top:16px;
+    font-family:var(--mono);font-size:12px;color:var(--muted);
+  }
+  .node-legend span{display:inline-flex;align-items:center;gap:8px}
+  .dot{width:9px;height:9px;border-radius:50%;flex:none}
+
+  /* ---------- SECTION SHELL ---------- */
+  section{padding:88px 0;position:relative}
+  .sec-head{max-width:64ch}
+  .sec-head h2{
+    font-family:var(--display);font-weight:600;
+    font-size:clamp(1.8rem,3.6vw,2.7rem);
+    letter-spacing:-.02em;line-height:1.08;margin:16px 0 0;
+  }
+  .sec-head p{color:var(--muted);margin-top:16px;font-size:1.05rem;max-width:58ch}
+
+  /* ---------- THREE FACES ---------- */
+  .faces{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-top:52px}
+  .face{
+    border:1px solid var(--line);border-radius:14px;
+    background:linear-gradient(180deg,var(--panel),var(--ink));
+    padding:28px 26px 30px;position:relative;overflow:hidden;
+    transition:border-color .25s,transform .25s;
+  }
+  .face:hover{border-color:var(--line-bright);transform:translateY(-3px)}
+  .face .idx{font-family:var(--mono);font-size:12px;color:var(--faint);letter-spacing:.1em}
+  .face h3{font-family:var(--display);font-size:1.3rem;font-weight:600;margin:16px 0 10px;letter-spacing:-.01em}
+  .face p{color:var(--muted);font-size:.95rem}
+  .face .where{
+    font-family:var(--mono);font-size:12px;color:var(--signal);
+    margin-top:18px;padding-top:16px;border-top:1px solid var(--line);
+    display:block;
+  }
+  .face::after{
+    content:"";position:absolute;left:0;top:0;height:3px;width:100%;
+    background:var(--accent,var(--signal));opacity:.85;
+  }
+  .face.f1{--accent:var(--signal)}
+  .face.f2{--accent:var(--ember)}
+  .face.f3{--accent:#8B7CF0}
+  @media(max-width:840px){.faces{grid-template-columns:1fr}}
+
+  /* ---------- OTP CAPABILITIES ---------- */
+  #model{background:var(--void);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .cap-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);
+    border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-top:52px}
+  .cap{background:var(--ink);padding:26px 24px;transition:background .25s}
+  .cap:hover{background:var(--panel)}
+  .cap .k{font-family:var(--mono);font-size:12.5px;color:var(--signal);letter-spacing:.02em}
+  .cap h4{font-family:var(--display);font-weight:600;font-size:1.08rem;margin:12px 0 8px}
+  .cap p{color:var(--muted);font-size:.9rem;line-height:1.55}
+  @media(max-width:840px){.cap-grid{grid-template-columns:1fr}}
+
+  /* ---------- ARCHITECTURE ---------- */
+  .arch{margin-top:52px;display:grid;grid-template-columns:1fr 1fr;gap:44px;align-items:center}
+  .flow{
+    background:var(--void);border:1px solid var(--line);border-radius:14px;
+    padding:30px 26px;font-family:var(--mono);font-size:13px;line-height:2;
+    color:var(--muted);position:relative;overflow-x:auto;
+  }
+  .flow .stage{display:flex;align-items:flex-start;gap:14px;padding:10px 0}
+  .flow .stage:not(:last-child){border-bottom:1px dashed var(--line)}
+  .flow .badge{
+    font-size:11px;padding:3px 9px;border-radius:6px;white-space:nowrap;
+    font-weight:700;letter-spacing:.03em;flex:none;margin-top:2px;
+  }
+  .badge.rust{background:var(--ember-soft);color:var(--ember);border:1px solid rgba(240,150,90,.3)}
+  .badge.py{background:var(--signal-soft);color:var(--signal);border:1px solid rgba(56,225,198,.3)}
+  .badge.cli{background:rgba(139,124,240,.14);color:#A99BF5;border:1px solid rgba(139,124,240,.3)}
+  .flow .stage b{color:var(--text);font-weight:500}
+  .flow .sub{color:var(--faint);font-size:12px;display:block;line-height:1.7}
+  .arch-copy h3{font-family:var(--display);font-size:1.5rem;font-weight:600;letter-spacing:-.01em;margin-bottom:14px}
+  .arch-copy p{color:var(--muted);margin-bottom:16px}
+  .arch-copy ul{list-style:none;display:flex;flex-direction:column;gap:12px;margin-top:20px}
+  .arch-copy li{display:flex;gap:12px;font-size:.95rem;color:var(--muted)}
+  .arch-copy li::before{content:"▸";color:var(--signal);flex:none}
+  .arch-copy li b{color:var(--text);font-weight:600}
+  @media(max-width:840px){.arch{grid-template-columns:1fr;gap:28px}}
+
+  /* ---------- INTEGRATIONS ---------- */
+  #agents{background:var(--void);border-top:1px solid var(--line)}
+  .agent-wrap{display:grid;grid-template-columns:.9fr 1.1fr;gap:44px;align-items:center;margin-top:48px}
+  .chips{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px}
+  .chip{
+    font-family:var(--mono);font-size:13px;padding:9px 16px;border-radius:8px;
+    border:1px solid var(--line-bright);background:var(--panel);color:var(--text);
+  }
+  .chip .x{color:var(--faint);font-size:11px;display:block;margin-top:2px}
+  .code{
+    background:#060910;border:1px solid var(--line);border-radius:12px;
+    font-family:var(--mono);font-size:13.5px;line-height:1.9;overflow-x:auto;
+  }
+  .code-top{
+    display:flex;align-items:center;gap:8px;padding:12px 18px;border-bottom:1px solid var(--line);
+  }
+  .code-top .d{width:11px;height:11px;border-radius:50%}
+  .code-top .fn{font-family:var(--mono);font-size:12px;color:var(--faint);margin-left:8px}
+  .code pre{padding:20px 22px;color:var(--muted);overflow-x:auto}
+  .code .kw{color:#8B7CF0}
+  .code .fnn{color:var(--signal)}
+  .code .str{color:var(--ember)}
+  .code .cm{color:var(--faint);font-style:italic}
+  @media(max-width:840px){.agent-wrap{grid-template-columns:1fr;gap:28px}}
+
+  /* ---------- STATUS ---------- */
+  .status-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:48px}
+  .status-col{border:1px solid var(--line);border-radius:14px;padding:28px 26px;background:var(--panel)}
+  .status-col.done{border-color:rgba(56,225,198,.28)}
+  .status-col h4{font-family:var(--mono);font-size:12px;letter-spacing:.16em;text-transform:uppercase;margin-bottom:22px;display:flex;align-items:center;gap:10px}
+  .status-col.done h4{color:var(--signal)}
+  .status-col.open h4{color:var(--faint)}
+  .status-col ul{list-style:none;display:flex;flex-direction:column;gap:14px}
+  .status-col li{font-size:.94rem;color:var(--muted);display:flex;gap:12px;line-height:1.5}
+  .status-col.done li::before{content:"✓";color:var(--signal);font-weight:700;flex:none}
+  .status-col.open li::before{content:"○";color:var(--faint);flex:none}
+  @media(max-width:840px){.status-grid{grid-template-columns:1fr}}
+
+  /* ---------- QUICKSTART ---------- */
+  #start{background:var(--void);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .qs{display:grid;grid-template-columns:1fr 1fr;gap:44px;align-items:center;margin-top:48px}
+  .qs-copy h3{font-family:var(--display);font-size:1.5rem;font-weight:600;margin-bottom:14px}
+  .qs-copy p{color:var(--muted);margin-bottom:14px}
+  .endpoints{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+  .ep{font-family:var(--mono);font-size:12px;padding:6px 12px;border-radius:7px;background:var(--panel);border:1px solid var(--line);color:var(--muted)}
+  .ep b{color:var(--signal);font-weight:500}
+  @media(max-width:840px){.qs{grid-template-columns:1fr;gap:28px}}
+
+  /* ---------- CTA STRIP ---------- */
+  .final{padding:110px 0;text-align:center;position:relative;overflow:hidden}
+  .final .glowline{position:absolute;left:0;right:0;top:50%;height:1px;background:linear-gradient(90deg,transparent,var(--signal),transparent);opacity:.35}
+  .final h2{font-family:var(--display);font-weight:600;font-size:clamp(2rem,4.6vw,3.2rem);letter-spacing:-.02em;line-height:1.05;position:relative}
+  .final p{color:var(--muted);max-width:50ch;margin:20px auto 0;position:relative}
+  .final .hero-cta{justify-content:center;margin-top:34px;position:relative}
+
+  /* ---------- FOOTER ---------- */
+  footer{border-top:1px solid var(--line);padding:44px 0;background:var(--ink)}
+  .foot-inner{display:flex;justify-content:space-between;align-items:center;gap:24px;flex-wrap:wrap}
+  .foot-inner .brand{font-size:16px}
+  .foot-meta{font-family:var(--mono);font-size:12.5px;color:var(--faint);display:flex;gap:22px;flex-wrap:wrap;align-items:center}
+  .foot-meta a{color:var(--muted);transition:color .2s}
+  .foot-meta a:hover{color:var(--signal)}
+  .lic{font-family:var(--mono);font-size:11px;color:var(--faint);border:1px solid var(--line);padding:3px 9px;border-radius:5px}
+
+  /* ---------- reveal ---------- */
+  .reveal{opacity:0;transform:translateY(20px);transition:opacity .7s ease,transform .7s ease}
+  .reveal.in{opacity:1;transform:none}
+
+  @media(prefers-reduced-motion:reduce){
+    *{animation:none!important;transition:none!important}
+    .reveal{opacity:1;transform:none}
+    html{scroll-behavior:auto}
+  }
+  :focus-visible{outline:2px solid var(--signal);outline-offset:3px;border-radius:4px}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-inner">
+    <div class="brand">
+      <span class="mark">
+        <svg width="26" height="26" viewBox="0 0 26 26" fill="none">
+          <circle cx="4" cy="13" r="3" fill="#F0965A"/>
+          <path d="M7 13 H19" stroke="#38E1C6" stroke-width="1.6"/>
+          <circle cx="13" cy="13" r="1.7" fill="#0C111E" stroke="#38E1C6" stroke-width="1.4"/>
+          <circle cx="22" cy="13" r="3" fill="none" stroke="#38E1C6" stroke-width="1.6"/>
+        </svg>
+      </span>
+      Axon
+    </div>
+    <div class="nav-links">
+      <a href="#model">Modelo</a>
+      <a href="#faces">SDK</a>
+      <a href="#architecture">Arquitectura</a>
+      <a href="#agents">Agentes</a>
+      <a href="#start">Empezar</a>
+    </div>
+    <a class="nav-cta" href="https://github.com/jclanas2019/axon" target="_blank" rel="noopener">
+      <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+      GitHub
+    </a>
+  </div>
+</nav>
+
+<header>
+  <div class="hero-grid"></div>
+  <div class="wrap hero-inner">
+    <span class="eyebrow">Runtime de actores híbrido · AI-native</span>
+    <h1>Rust para el <span class="hot">hot path</span>. Python para la <span class="smart">inteligencia</span>.</h1>
+    <p class="lede">Axon es un runtime de actores para sistemas en tiempo real: <b>mensajes para los límites, supervisión para la resiliencia</b>. Toma la forma de OTP —mailboxes, registry, supervisores, backpressure— sobre un stack de Rust y Python, sin correr sobre la BEAM.</p>
+
+    <div class="hero-cta">
+      <a class="btn btn-primary" href="https://github.com/jclanas2019/axon" target="_blank" rel="noopener">Ver en GitHub →</a>
+      <span class="install"><span class="prompt">$</span> <b>make setup && make run-rust</b></span>
+    </div>
+
+    <!-- SIGNATURE: axon conduit -->
+    <div class="conduit reveal">
+      <div class="conduit-label"><span>Cliente</span><span>Gateway · Rust</span><span>Workers · Python</span></div>
+      <svg viewBox="0 0 1000 120" preserveAspectRatio="none" role="img" aria-label="Un mensaje viajando desde el cliente por el gateway de Rust hasta los workers de Python">
+        <defs>
+          <linearGradient id="axg" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#F0965A"/>
+            <stop offset="0.5" stop-color="#38E1C6"/>
+            <stop offset="1" stop-color="#8B7CF0"/>
+          </linearGradient>
+          <filter id="glow"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        </defs>
+        <!-- membrane / axon -->
+        <line x1="40" y1="60" x2="960" y2="60" stroke="rgba(126,146,186,.28)" stroke-width="1.5"/>
+        <line x1="40" y1="60" x2="960" y2="60" stroke="url(#axg)" stroke-width="2" stroke-dasharray="2 10" opacity="0.55"/>
+        <!-- nodes -->
+        <circle cx="40" cy="60" r="7" fill="#F0965A"/>
+        <circle cx="500" cy="60" r="9" fill="none" stroke="#38E1C6" stroke-width="2"/>
+        <circle cx="500" cy="60" r="3" fill="#38E1C6"/>
+        <circle cx="960" cy="60" r="7" fill="none" stroke="#8B7CF0" stroke-width="2.5"/>
+        <!-- mailbox ticks -->
+        <line x1="500" y1="42" x2="500" y2="30" stroke="rgba(126,146,186,.28)" stroke-width="1"/>
+        <text x="500" y="24" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#606C88">registry actor</text>
+        <!-- traveling pulse -->
+        <circle r="6" fill="#38E1C6" filter="url(#glow)">
+          <animateMotion path="M40,60 L960,60" dur="2.6s" repeatCount="indefinite" keyPoints="0;1" keyTimes="0;1" calcMode="spline" keySplines="0.5 0 0.5 1"/>
+          <animate attributeName="fill" values="#F0965A;#38E1C6;#8B7CF0" dur="2.6s" repeatCount="indefinite"/>
+        </circle>
+        <circle r="14" fill="none" stroke="#38E1C6" stroke-width="1" opacity="0">
+          <animateMotion path="M40,60 L960,60" dur="2.6s" repeatCount="indefinite" calcMode="spline" keySplines="0.5 0 0.5 1"/>
+          <animate attributeName="opacity" values="0.5;0;0.5" dur="2.6s" repeatCount="indefinite"/>
+          <animate attributeName="r" values="8;20;8" dur="2.6s" repeatCount="indefinite"/>
+        </circle>
+      </svg>
+      <div class="node-legend">
+        <span><i class="dot" style="background:#F0965A"></i>Session actors · mailbox acotado</span>
+        <span><i class="dot" style="background:#38E1C6"></i>AxonEvent · contrato tipado</span>
+        <span><i class="dot" style="background:#8B7CF0"></i>Dispatch con deadlines · dead-letter</span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- THREE FACES -->
+<section id="faces">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <span class="eyebrow">Una sola pieza, tres caras</span>
+      <h2>Integra solo lo que necesitas</h2>
+      <p>Runtime, SDK y templates viven separados a propósito. El SDK no trae lógica de aplicación: los handlers de ejemplo y el bootstrap viven en <code style="font-family:var(--mono);color:var(--signal)">examples/</code>.</p>
+    </div>
+    <div class="faces">
+      <div class="face f1 reveal">
+        <span class="idx">01 / RUNTIME</span>
+        <h3>Despliega el gateway</h3>
+        <p>Servidor de gateway listo para producción más su infraestructura. Levanta el stack tal cual con Docker Compose.</p>
+        <span class="where">runtime-rust (bin) · infra/</span>
+      </div>
+      <div class="face f2 reveal">
+        <span class="idx">02 / SDK</span>
+        <h3>Embebe la librería</h3>
+        <p>Lib de Rust embebible y paquete de Python instalable. Métela en tu propio servicio o construye un worker.</p>
+        <span class="where">lib "axon" · axon_worker</span>
+      </div>
+      <div class="face f3 reveal">
+        <span class="idx">03 / TEMPLATES</span>
+        <h3>Copia un starter</h3>
+        <p>Plantillas copiables, una por estilo de integración: embed-rust, python-worker y browser-client.</p>
+        <span class="where">examples/</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- OTP MODEL -->
+<section id="model">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <span class="eyebrow">La forma de OTP, sin la BEAM</span>
+      <h2>El modelo de actores que ya conoces</h2>
+      <p>Axon toma prestada deliberadamente la forma de OTP sobre un stack de Rust + Python. Cada primitiva está donde esperas que esté.</p>
+    </div>
+    <div class="cap-grid reveal">
+      <div class="cap">
+        <span class="k">per_actor.mailbox</span>
+        <h4>Mailboxes acotados</h4>
+        <p>Cada actor posee su propio buzón con límite. La presión no se propaga en silencio: el backpressure es explícito.</p>
+      </div>
+      <div class="cap">
+        <span class="k">process.registry</span>
+        <h4>Process registry</h4>
+        <p>Registro de procesos sharded y sobreviviente, con routing y autorización por tenant.</p>
+      </div>
+      <div class="cap">
+        <span class="k">supervisor.restart</span>
+        <h4>Supervisores</h4>
+        <p>Árboles de supervisión con políticas de reinicio. Cuando algo cae, se recupera bajo reglas claras.</p>
+      </div>
+      <div class="cap">
+        <span class="k">link · monitor</span>
+        <h4>Links, monitors, trap_exit</h4>
+        <p>Las fallas se propagan o se atrapan según tú decidas. La semántica de OTP, tal cual.</p>
+      </div>
+      <div class="cap">
+        <span class="k">worker.isolation</span>
+        <h4>Aislamiento de mensajes</h4>
+        <p>Los workers procesan con deadlines y dead-letter. Un mensaje lento no arrastra al resto.</p>
+      </div>
+      <div class="cap">
+        <span class="k">conn.limits</span>
+        <h4>Keepalive & límites</h4>
+        <p>Timeout por inactividad, límites de conexión y mensaje, shutdown ordenado. Listo para carga real.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ARCHITECTURE -->
+<section id="architecture">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <span class="eyebrow">Del cliente al worker</span>
+      <h2>Un solo camino para el mensaje</h2>
+    </div>
+    <div class="arch">
+      <div class="flow reveal">
+        <div class="stage">
+          <span class="badge cli">CLIENT</span>
+          <div><b>WebSocket</b><span class="sub">browser · mobile · cualquier lenguaje</span></div>
+        </div>
+        <div class="stage">
+          <span class="badge rust">RUST</span>
+          <div><b>Gateway · Axum + Tokio</b>
+            <span class="sub">├─ session actors — mailbox acotado, keepalive, idle timeout</span>
+            <span class="sub">└─ registry actor — routing, links/monitors, supervisado</span>
+          </div>
+        </div>
+        <div class="stage">
+          <span class="badge py">EVENT</span>
+          <div><b>AxonEvent</b><span class="sub">tipado · schema autoritativo en schemas/</span></div>
+        </div>
+        <div class="stage">
+          <span class="badge py">PYTHON</span>
+          <div><b>Workers</b><span class="sub">concurrencia acotada · deadlines · dead-letter · reconexión supervisada</span></div>
+        </div>
+      </div>
+      <div class="arch-copy reveal">
+        <h3>Rust marca el ritmo, Python piensa</h3>
+        <p>El gateway en Rust sostiene el hot path —sesiones, routing, supervisión— mientras los workers en Python cargan la inteligencia. El contrato entre ambos es un único <b>AxonEvent</b> tipado, autoritativo para los dos runtimes.</p>
+        <ul>
+          <li><b>Un solo contrato.</b> El schema en <code style="font-family:var(--mono)">schemas/</code> manda para Rust y Python por igual.</li>
+          <li><b>Límites explícitos.</b> Los mensajes son la única frontera entre componentes.</li>
+          <li><b>Resiliencia por diseño.</b> Deadlines, dead-letter y reconexión supervisada de fábrica.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- AGENTS -->
+<section id="agents">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <span class="eyebrow">Integraciones · AI-native</span>
+      <h2>Tus agentes, corriendo como workers</h2>
+      <p>Ejecuta agentes de LangChain, LangGraph o DeepAgents como workers con una sola llamada. El adaptador es structurally typed, así que el core del SDK no arrastra ninguno: instalas el extra solo del que uses.</p>
+    </div>
+    <div class="agent-wrap">
+      <div class="reveal">
+        <div class="chips">
+          <span class="chip">LangGraph<span class="x">axon-worker[langgraph]</span></span>
+          <span class="chip">DeepAgents<span class="x">axon-worker[deepagents]</span></span>
+          <span class="chip">LangChain<span class="x">axon-worker[langchain]</span></span>
+        </div>
+        <p style="color:var(--muted);margin-top:24px;font-size:.95rem">El core no depende de ninguno de ellos. Registras un agente en un topic y Axon lo supervisa como a cualquier otro actor.</p>
+      </div>
+      <div class="code reveal">
+        <div class="code-top">
+          <span class="d" style="background:#F0965A"></span><span class="d" style="background:#38E1C6"></span><span class="d" style="background:#8B7CF0"></span>
+          <span class="fn">worker.py</span>
+        </div>
+        <pre><span class="cm"># Un agente cualquiera, corriendo como worker supervisado</span>
+<span class="kw">from</span> axon_worker <span class="kw">import</span> Worker, register_agent
+
+worker = Worker()
+
+<span class="fnn">register_agent</span>(worker, topic=<span class="str">"support.triage"</span>, agent=my_agent)
+
+<span class="cm"># deadlines, dead-letter y reconexión: incluidos</span>
+worker.<span class="fnn">run</span>()</pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- STATUS -->
+<section id="status">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <span class="eyebrow">Honestidad de ingeniería</span>
+      <h2>Dónde está hoy</h2>
+      <p>El endurecimiento para producción se rastrea en un audit report abierto. Esto es lo que ya corre y lo que falta.</p>
+    </div>
+    <div class="status-grid">
+      <div class="status-col done reveal">
+        <h4><span class="dot" style="background:var(--signal)"></span>Implementado</h4>
+        <ul>
+          <li>Registry sharded y sobreviviente</li>
+          <li>Autenticación + autorización por tenant</li>
+          <li>Límites de conexión y de mensaje</li>
+          <li>Keepalive e idle timeout</li>
+          <li>Métricas Prometheus y shutdown ordenado</li>
+          <li>Aislamiento de workers con deadlines y dead-letter</li>
+        </ul>
+      </div>
+      <div class="status-col open reveal">
+        <h4><span class="dot" style="background:var(--faint)"></span>En camino</h4>
+        <ul>
+          <li>Routing multi-nodo (NATS)</li>
+          <li>Estado durable</li>
+          <li>Lista completa en el audit report del repo</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- QUICKSTART -->
+<section id="start">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <span class="eyebrow">Quick start</span>
+      <h2>De cero a gateway en cuatro comandos</h2>
+    </div>
+    <div class="qs">
+      <div class="code reveal">
+        <div class="code-top">
+          <span class="d" style="background:#F0965A"></span><span class="d" style="background:#38E1C6"></span><span class="d" style="background:#8B7CF0"></span>
+          <span class="fn">terminal</span>
+        </div>
+        <pre><span class="cm"># entorno + venv + dependencias</span>
+$ make setup
+
+<span class="cm"># gateway en :8080</span>
+$ make run-rust
+
+<span class="cm"># worker de ejemplo</span>
+$ make run-worker
+
+<span class="cm"># o el stack completo</span>
+$ make docker-up</pre>
+      </div>
+      <div class="qs-copy reveal">
+        <h3>Config por entorno, sin sorpresas</h3>
+        <p>Todo se configura por variables de entorno; parte de <code style="font-family:var(--mono);color:var(--signal)">.env.example</code>. Con <code style="font-family:var(--mono)">AXON_AUTH_TOKEN</code> te conectas con Bearer token o por query param.</p>
+        <div class="endpoints">
+          <span class="ep"><b>GET</b> /health</span>
+          <span class="ep"><b>GET</b> /ready</span>
+          <span class="ep"><b>GET</b> /metrics</span>
+          <span class="ep"><b>GET</b> /ws</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FINAL CTA -->
+<div class="final">
+  <div class="glowline"></div>
+  <div class="wrap">
+    <h2>Manda el primer mensaje.</h2>
+    <p>Open source bajo MIT. Clona el repo, levanta el gateway y conecta tu primer worker en minutos.</p>
+    <div class="hero-cta">
+      <a class="btn btn-primary" href="https://github.com/jclanas2019/axon" target="_blank" rel="noopener">Clonar en GitHub →</a>
+      <a class="btn btn-ghost" href="https://github.com/jclanas2019/axon/blob/main/docs/architecture.md" target="_blank" rel="noopener">Leer la arquitectura</a>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <div class="wrap foot-inner">
+    <div class="brand">
+      <span class="mark">
+        <svg width="26" height="26" viewBox="0 0 26 26" fill="none">
+          <circle cx="4" cy="13" r="3" fill="#F0965A"/>
+          <path d="M7 13 H19" stroke="#38E1C6" stroke-width="1.6"/>
+          <circle cx="13" cy="13" r="1.7" fill="#0C111E" stroke="#38E1C6" stroke-width="1.4"/>
+          <circle cx="22" cy="13" r="3" fill="none" stroke="#38E1C6" stroke-width="1.6"/>
+        </svg>
+      </span>
+      Axon
+    </div>
+    <div class="foot-meta">
+      <span class="lic">MIT LICENSE</span>
+      <a href="https://github.com/jclanas2019/axon" target="_blank" rel="noopener">GitHub</a>
+      <a href="mailto:jc@lab-ai.org">jc@lab-ai.org</a>
+      <span>Juan Carlos Lanas Ocampo</span>
+    </div>
+  </div>
+</footer>
+
+<script>
+  const io = new IntersectionObserver((entries)=>{
+    entries.forEach(e=>{ if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); }});
+  },{threshold:0.12});
+  document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
+</script>
+</body>
+</html>
