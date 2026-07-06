@@ -17,7 +17,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.3,<9", "ruff>=0.5,<1", "mypy>=1.11,<2"]
+dev = ["pytest>=8.3,<10", "ruff>=0.5,<1", "mypy>=1.11,<2"]
 # Agent-framework integrations (axon_worker.integrations.agents). The adapter is
 # structurally typed, so these are only needed at runtime to build the agent.
 langchain = ["langchain-core>=0.3"]
