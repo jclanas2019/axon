@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://axon.local/schemas/axon-event.schema.json",
+  "title": "AxonEvent",
+  "type": "object",
+  "required": [
+    "event_id",
+    "topic",
+    "source",
+    "payload"
+  ],
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "topic": {
+      "type": "string",
+      "examples": [
+        "ws.message.received",
+        "worker.connected",
+        "model.inference.completed",
+        "session.welcome",
+        "session.down",
+        "session.exit"
+      ]
+    },
+    "source": {
+      "type": "string"
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "trace": {
+      "type": "string",
+      "description": "W3C traceparent for distributed tracing (optional)."
+    }
+  },
+  "additionalProperties": false
+}

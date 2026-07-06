@@ -1,0 +1,54 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "axon-worker"
+version = "0.1.0"
+description = "Python worker layer for the Axon runtime."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Axon contributors" }]
+dependencies = [
+  "pydantic>=2.8,<3",
+  "python-dotenv>=1.0,<2",
+  "websockets>=12,<16",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.3,<9", "ruff>=0.5,<1", "mypy>=1.11,<2"]
+# Agent-framework integrations (axon_worker.integrations.agents). The adapter is
+# structurally typed, so these are only needed at runtime to build the agent.
+langchain = ["langchain-core>=0.3"]
+langgraph = ["langgraph>=0.2", "langchain-core>=0.3"]
+deepagents = ["deepagents>=0.0.1", "langgraph>=0.2"]
+agents = ["langgraph>=0.2", "langchain-core>=0.3", "deepagents>=0.0.1"]
+
+[project.scripts]
+axon-worker = "axon_worker.app:cli"
+
+[tool.hatch.build.targets.wheel]
+packages = ["axon_worker"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "ASYNC"]
+
+[tool.mypy]
+python_version = "3.10"
+warn_unused_ignores = true
+disallow_untyped_defs = true
+no_implicit_optional = true
+warn_redundant_casts = true
+
+[[tool.mypy.overrides]]
+module = "websockets.*"
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+addopts = "-q"
+testpaths = ["tests"]

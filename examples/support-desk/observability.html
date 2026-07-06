@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Axon · Observability</title>
+<style>
+  :root{--bg:#0e1116;--panel:#161b22;--panel2:#1c232d;--line:#263040;--ink:#e6edf3;--mut:#8b98a9;--dim:#5b6673;
+    --accent:#4f9cf0;--teal:#2dd4a7;--amber:#eab308;--red:#f0616d;--green:#3fb950;--purple:#a78bfa;}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+  header{display:flex;align-items:center;gap:14px;padding:14px 20px;border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:5}
+  header h1{font-size:15px;font-weight:600;margin:0}header h1 span{color:var(--mut);font-weight:400}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--red)}.dot.on{background:var(--green);animation:pulse 2s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(63,185,80,.4)}70%{box-shadow:0 0 0 8px rgba(63,185,80,0)}100%{box-shadow:0 0 0 0 rgba(63,185,80,0)}}
+  .grow{flex:1}.src{color:var(--dim);font-size:12px}
+  button{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font:inherit;cursor:pointer}
+  button.sim.on{background:var(--teal);border-color:var(--teal);color:#05201a;font-weight:600}
+  main{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;padding:16px 20px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .card h2{font-size:11px;text-transform:uppercase;letter-spacing:.8px;color:var(--mut);margin:0 0 10px;font-weight:600}
+  .kpi{display:flex;align-items:baseline;gap:8px}
+  .kpi .n{font-size:30px;font-weight:650;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
+  .kpi .u{font-size:12px;color:var(--mut)}
+  .sub{color:var(--mut);font-size:12px;margin-top:2px}
+  .bad .n{color:var(--red)}.warn .n{color:var(--amber)}.ok .n{color:var(--teal)}
+  svg.spark{width:100%;height:46px;margin-top:8px;display:block}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .mini{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+  .mini .l{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.5px}
+  .mini .v{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
+  .traces{grid-column:1 / -1;max-height:44vh;overflow:auto}
+  .trace{display:grid;grid-template-columns:88px 1fr auto;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);animation:sl .3s ease}
+  @keyframes sl{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:none}}
+  .tid{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;padding:2px 6px;border-radius:6px;border:1px solid var(--line)}
+  .topic{font-size:13px}.topic b{font-weight:600}
+  .resp{color:var(--teal)}.dl{color:var(--red)}
+  .tmeta{color:var(--dim);font-size:11px;text-align:right}
+  .idle{color:var(--dim);font-size:12px}
+  footer{color:var(--dim);font-size:12px;padding:2px 20px 22px}
+  code{background:var(--panel2);padding:1px 6px;border-radius:5px;color:var(--mut)}
+</style>
+</head>
+<body>
+<header>
+  <div class="dot" id="dot"></div>
+  <h1>Axon <span>· observability</span></h1>
+  <span class="src" id="src">…</span>
+  <div class="grow"></div>
+  <button id="sim" class="sim">▶ Simulate traffic</button>
+</header>
+
+<main>
+  <section class="card">
+    <h2>Throughput · messages/sec</h2>
+    <div class="kpi"><div class="n ok" id="k-out">0</div><div class="u">out/sec</div></div>
+    <div class="sub"><span id="k-in">0</span> in/sec · <span id="k-outT">0</span> out total</div>
+    <svg class="spark" id="sp-out" viewBox="0 0 300 46" preserveAspectRatio="none"><polyline fill="none" stroke="#2dd4a7" stroke-width="2" points=""/></svg>
+  </section>
+
+  <section class="card">
+    <h2>Connections</h2>
+    <div class="kpi"><div class="n" id="k-conn">0</div><div class="u">active</div></div>
+    <div class="sub"><span id="k-connT">0</span> accepted total</div>
+    <svg class="spark" id="sp-conn" viewBox="0 0 300 46" preserveAspectRatio="none"><polyline fill="none" stroke="#4f9cf0" stroke-width="2" points=""/></svg>
+  </section>
+
+  <section class="card">
+    <h2>Reliability</h2>
+    <div class="grid2">
+      <div class="mini"><div class="l">dropped</div><div class="v" id="k-drop">0</div></div>
+      <div class="mini"><div class="l">dead-letters</div><div class="v" id="k-dead">0</div></div>
+      <div class="mini"><div class="l">mesh ejections</div><div class="v" id="k-eject">0</div></div>
+      <div class="mini"><div class="l">restarts</div><div class="v" id="k-restart">0</div></div>
+    </div>
+  </section>
+
+  <section class="card traces">
+    <h2>Distributed traces · live (trace id propagated request → response)</h2>
+    <div id="traces"><div class="idle">Press ▶ Simulate traffic, or publish from the app dashboard. Each request and its <code>.processed</code> reply share a trace id.</div></div>
+  </section>
+</main>
+
+<footer>
+  Polling <code id="murl">http://127.0.0.1:8080/metrics.json</code> and observing events as an admin. Traces use the W3C <code>traceparent</code> propagated across the message flow. Point an OpenTelemetry Collector at <code>/metrics</code> (Prometheus) to ship these upstream.
+</footer>
+
+<script>
+const HOST = location.hostname || "127.0.0.1";
+const METRICS = `http://${HOST}:8080/metrics.json`;
+const RUNTIME = `ws://${HOST}:8080/ws`;
+const OBS_TOKEN = "dash-tok";
+const TENANTS = [{token:"cust-acme",name:"Acme Corp"},{token:"cust-globex",name:"Globex"}];
+const SAMPLES = ["I was charged twice","the app keeps crashing 500","reset my password","cancel my subscription","where is the export button","my invoice is wrong",""];
+document.getElementById("src").textContent = `${METRICS}`;
+document.getElementById("murl").textContent = METRICS;
+const $ = id => document.getElementById(id);
+
+// ---- metrics polling + rates ----
+let prev = null, prevT = 0;
+const hist = { out: [], conn: [] };
+function pushHist(k, v){ hist[k].push(v); if(hist[k].length>60) hist[k].shift(); drawSpark(k); }
+function drawSpark(k){
+  const el = k==="out" ? $("sp-out") : $("sp-conn");
+  const a = hist[k]; if(a.length<2) return;
+  const max = Math.max(1, ...a);
+  const pts = a.map((v,i)=>`${i/(a.length-1)*300},${46-(v/max)*42-2}`).join(" ");
+  el.querySelector("polyline").setAttribute("points", pts);
+}
+async function poll(){
+  try{
+    const r = await fetch(METRICS, {cache:"no-store"});
+    const m = await r.json();
+    $("dot").classList.add("on");
+    const now = performance.now();
+    $("k-conn").textContent = m.connections_active;
+    $("k-connT").textContent = m.connections_total;
+    $("k-outT").textContent = m.messages_out_total;
+    $("k-drop").textContent = m.mailbox_dropped_total;
+    $("k-dead").textContent = m.dead_letters_total;
+    $("k-eject").textContent = m.mesh_ejections_total;
+    $("k-restart").textContent = m.registry_restarts_total;
+    $("k-drop").parentElement.classList.toggle("bad", m.mailbox_dropped_total>0);
+    $("k-dead").parentElement.classList.toggle("bad", m.dead_letters_total>0);
+    $("k-eject").parentElement.classList.toggle("warn", m.mesh_ejections_total>0);
+    if(prev){
+      const dt = (now-prevT)/1000 || 1;
+      const rout = Math.max(0,(m.messages_out_total-prev.messages_out_total)/dt);
+      const rin = Math.max(0,(m.messages_in_total-prev.messages_in_total)/dt);
+      $("k-out").textContent = rout.toFixed(0);
+      $("k-in").textContent = rin.toFixed(0);
+      pushHist("out", rout);
+    }
+    pushHist("conn", m.connections_active);
+    prev = m; prevT = now;
+  }catch(e){ $("dot").classList.remove("on"); }
+}
+setInterval(poll, 1000); poll();
+
+// ---- live trace feed (admin observer) ----
+const byTrace = new Map(); const order = [];
+function short(tp){ if(!tp) return "—"; const p=tp.split("-"); return p[1]? p[1].slice(0,8) : tp.slice(0,8); }
+function color(tp){ let h=0; const s=short(tp); for(const c of s) h=(h*31+c.charCodeAt(0))%360; return `hsl(${h} 55% 60%)`; }
+function addEvent(ev){
+  const tp = ev.trace; if(!tp) return;
+  const id = short(tp);
+  let t = byTrace.get(id);
+  if(!t){ t={id,tp,req:null,resp:null,dead:false,t:Date.now()}; byTrace.set(id,t); order.unshift(id); if(order.length>40){ byTrace.delete(order.pop()); } }
+  if(ev.topic.endsWith(".processed")) t.resp = ev;
+  else if(ev.topic.endsWith(".dead_letter") || ev.topic==="worker.dead_letter") t.dead = true;
+  else t.req = ev;
+  renderTraces();
+}
+function renderTraces(){
+  const el = $("traces");
+  if(!order.length) return;
+  el.innerHTML = order.map(id=>{
+    const t = byTrace.get(id);
+    const req = t.req ? (t.req.payload && t.req.payload.text) : "";
+    const cat = t.resp && t.resp.payload ? t.resp.payload.category : null;
+    const status = t.dead ? `<span class="dl">dead-lettered</span>` : (t.resp ? `<span class="resp">→ ${cat||"processed"}</span>` : `<span style="color:var(--amber)">…in flight</span>`);
+    return `<div class="trace">
+      <span class="tid" style="color:${color(t.tp)};border-color:${color(t.tp)}44">${id}</span>
+      <span class="topic"><b>${t.req?t.req.topic:"?"}</b> ${status}${req?` · <span style="color:var(--mut)">“${escapeHtml(req)}”</span>`:""}</span>
+      <span class="tmeta">${new Date(t.t).toLocaleTimeString()}</span>
+    </div>`;
+  }).join("");
+}
+function escapeHtml(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function observe(){
+  const ws = new WebSocket(`${RUNTIME}?token=${OBS_TOKEN}`);
+  ws.onclose = ()=> setTimeout(observe, 1200);
+  ws.onmessage = e => { try{ addEvent(JSON.parse(e.data)); }catch{} };
+}
+observe();
+
+// ---- self-driving traffic ----
+let sim = [];
+$("sim").onclick = () => {
+  const b = $("sim");
+  if(sim.length){ sim.forEach(c=>{clearInterval(c.t);try{c.ws.close()}catch{}}); sim=[]; b.classList.remove("on"); b.textContent="▶ Simulate traffic"; return; }
+  b.classList.add("on"); b.textContent="⏸ Stop simulation";
+  TENANTS.forEach(tn=>{
+    const ws = new WebSocket(`${RUNTIME}?token=${tn.token}`);
+    ws.onopen = ()=>{ const t=setInterval(()=>{ const text=SAMPLES[Math.random()*SAMPLES.length|0]; try{ws.send(JSON.stringify({topic:"support.message.created",payload:{text,org:tn.name}}))}catch{} }, 800+Math.random()*700); sim.push({ws,t}); };
+  });
+};
+</script>
+</body>
+</html>

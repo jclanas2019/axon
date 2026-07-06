@@ -1,0 +1,64 @@
+[package]
+name = "axon-runtime"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.75"
+description = "Hybrid actor gateway for real-time, AI-native systems."
+license = "MIT"
+repository = "https://github.com/axon-runtime/axon"
+readme = "../README.md"
+
+[lib]
+name = "axon"
+path = "src/lib.rs"
+
+[[bin]]
+name = "axon-runtime"
+path = "src/main.rs"
+
+[dependencies]
+# Cross-node clustering (optional). NOTE: async-nats's dependency tree requires
+# Cargo >= 1.85 (edition 2024). The default build (no `nats` feature) does not
+# resolve or compile it, so it stays green on older toolchains.
+async-nats = { version = "0.38", optional = true }
+# OpenTelemetry OTLP export (optional). Like `nats`, this dependency tree needs a
+# modern toolchain (edition 2024); the default build does not resolve or compile
+# it, so it stays green on older toolchains. Versions are pinned as a consistent
+# set — if the OTel ecosystem has moved, bump them together. See src/telemetry.rs.
+opentelemetry = { version = "0.27", optional = true }
+opentelemetry_sdk = { version = "0.27", features = ["rt-tokio"], optional = true }
+opentelemetry-otlp = { version = "0.27", features = ["grpc-tonic", "trace"], optional = true }
+tracing-opentelemetry = { version = "0.28", optional = true }
+anyhow = "1"
+axum = { version = "0.7", features = ["ws"] }
+futures-util = "0.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "1"
+tokio = { version = "1", features = ["full"] }
+tower-http = { version = "0.5", features = ["trace"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+uuid = { version = "=1.11.1", features = ["v4", "serde"] }
+
+[dev-dependencies]
+tokio-tungstenite = "0.24"
+futures-util = "0.3"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
+
+[features]
+# Enable NATS cross-node clustering. Requires Cargo >= 1.85 to compile
+# async-nats. Wiring: see docs/nats-clustering.md and src/transport_nats.rs.
+nats = ["dep:async-nats"]
+# Enable OpenTelemetry OTLP export of tracing spans to a collector. Requires a
+# modern toolchain. Wiring: see docs/observability.md and src/telemetry.rs.
+otel = [
+    "dep:opentelemetry",
+    "dep:opentelemetry_sdk",
+    "dep:opentelemetry-otlp",
+    "dep:tracing-opentelemetry",
+]

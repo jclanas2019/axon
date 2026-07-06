@@ -1,0 +1,6 @@
+{
+  "topic": "chat.message.created",
+  "room_id": "room:demo",
+  "user_id": "user:123",
+  "body": "hola desde Axon"
+}

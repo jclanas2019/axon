@@ -1,0 +1,13 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "axon-worker-example"
+version = "0.1.0"
+description = "Template worker built on the Axon Python SDK."
+requires-python = ">=3.10"
+dependencies = ["axon-worker>=0.1"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["app.py"]

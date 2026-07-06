@@ -1,0 +1,61 @@
+services:
+  nats:
+    image: nats:2.10-alpine
+    command: ["-js", "-m", "8222"]
+    ports: ["4222:4222", "8222:8222"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O-", "http://localhost:8222/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits: { cpus: "0.50", memory: 256M }
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits: { cpus: "0.50", memory: 256M }
+
+  axon-runtime:
+    build:
+      context: ../runtime-rust
+    environment:
+      AXON_HOST: 0.0.0.0
+      AXON_PORT: 8080
+      RUST_LOG: info
+    ports: ["8080:8080"]
+    healthcheck:
+      test: ["CMD", "axon-runtime", "--healthcheck"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+    restart: unless-stopped
+    depends_on:
+      nats: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    deploy:
+      resources:
+        limits: { cpus: "1.00", memory: 512M }
+
+  python-worker:
+    build:
+      context: ../workers-python
+    environment:
+      AXON_WS_URL: ws://axon-runtime:8080/ws
+      PYTHON_WORKER_NAME: axon-python-worker-1
+    restart: unless-stopped
+    depends_on:
+      axon-runtime: { condition: service_healthy }
+    deploy:
+      resources:
+        limits: { cpus: "1.00", memory: 512M }

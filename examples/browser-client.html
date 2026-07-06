@@ -1,0 +1,26 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Axon browser client</title>
+<!--
+  Minimal client for any language: open a WebSocket, receive `session.welcome`
+  with your session_id, then send `{ "topic": "...", ...fields }` frames and
+  read `AxonEvent` frames back. If the gateway requires auth, append ?token=...
+-->
+<pre id="log"></pre>
+<script>
+  const log = (m) => (document.getElementById("log").textContent += m + "\n");
+  const url = "ws://127.0.0.1:8080/ws"; // + "?token=YOUR_TOKEN" if auth is enabled
+  const ws = new WebSocket(url);
+
+  ws.onopen = () => log("connected");
+  ws.onmessage = (ev) => {
+    const msg = JSON.parse(ev.data);
+    log("<= " + msg.topic + " " + JSON.stringify(msg.payload));
+    if (msg.topic === "session.welcome") {
+      const frame = { topic: "chat.message.created", body: "hello from the browser" };
+      ws.send(JSON.stringify(frame));
+      log("=> " + JSON.stringify(frame));
+    }
+  };
+  ws.onclose = () => log("closed");
+</script>

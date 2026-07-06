@@ -1,0 +1,7 @@
+# The `nats` feature pulls async-nats, whose dependency tree tracks recent Rust
+# MSRVs (edition 2024 needs 1.85; time/icu/idna currently need 1.86–1.88). Using
+# your installed stable avoids chasing per-crate MSRV bumps. The default
+# (non-`nats`) build works on older toolchains too.
+[toolchain]
+channel = "stable"
+components = ["rustfmt", "clippy"]
